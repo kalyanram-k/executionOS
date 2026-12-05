@@ -1,0 +1,391 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  preferences  Json     @default("{}")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens     RefreshToken[]
+  tasks             Task[]
+  goals             Goal[]
+  calendarEvents    CalendarEvent[]
+  gymRunningDays    GymRunningDay[]
+  workoutExercises  WorkoutExercise[]
+  workoutLogs       WorkoutLog[]
+  weightEntries     WeightEntry[]
+  nutritionEntries  NutritionEntry[]
+  codingGoals       CodingGoal[]
+  learningTopics    LearningTopic[]
+  codingPractices   CodingPractice[]
+  codingProjects    CodingProject[]
+  weeklyCodingBlocks WeeklyCodingBlock[]
+  codingNotes       CodingNote[]
+  tradingPairs      TradingPair[]
+  tradingStrategies TradingStrategy[]
+  tradeJournal      TradeJournalEntry[]
+  notes             Note[]
+  syncLogs          SyncLog[]
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Task {
+  id            String    @id
+  userId        String
+  title         String
+  priority      String    @default("medium")
+  status        String    @default("pending")
+  deadline      DateTime?
+  category      String    @default("General")
+  subtasks      Json      @default("[]")
+  recurringRule String?
+  goalId        String?
+  version       Int       @default(1)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+model Goal {
+  id         String    @id
+  userId     String
+  title      String
+  horizon    String    @default("short")
+  category   String    @default("General")
+  priority   String    @default("medium")
+  deadline   DateTime?
+  progress   Int       @default(0)
+  milestones Json      @default("[]")
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+model CalendarEvent {
+  id               String    @id
+  userId           String
+  title            String
+  type             String    @default("personal")
+  startAt          DateTime
+  endAt            DateTime?
+  recurringRule    String?
+  linkedEntityType String?
+  linkedEntityId   String?
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, linkedEntityType, linkedEntityId])
+  @@index([userId, startAt])
+}
+
+model GymRunningDay {
+  id              String    @id
+  userId          String
+  date            String
+  completedRounds Int       @default(0)
+  targetRounds    Int       @default(10)
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model WorkoutExercise {
+  id        String    @id
+  userId    String
+  bodyPart  String
+  name      String
+  sets      Int       @default(3)
+  reps      Int       @default(10)
+  weightKg  Float     @default(0)
+  completed Boolean   @default(false)
+  version   Int       @default(1)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+model WorkoutLog {
+  id                 String    @id
+  userId             String
+  date               String
+  bodyPart           String
+  title              String
+  exercisesCompleted Int       @default(0)
+  totalSets          Int       @default(0)
+  notes              String    @default("")
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model WeightEntry {
+  id        String    @id
+  userId    String
+  date      String
+  weightKg  Float
+  version   Int       @default(1)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model NutritionEntry {
+  id        String    @id
+  userId    String
+  date      String
+  mealName  String
+  calories  Int       @default(0)
+  proteinG  Float     @default(0)
+  carbsG    Float     @default(0)
+  fatsG     Float     @default(0)
+  waterMl   Int       @default(0)
+  version   Int       @default(1)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model CodingGoal {
+  id         String    @id
+  userId     String
+  title      String
+  milestones Json      @default("[]")
+  completed  Boolean   @default(false)
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+model LearningTopic {
+  id        String    @id
+  userId    String
+  title     String
+  status    String    @default("in_progress")
+  percent   Int       @default(0)
+  version   Int       @default(1)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+model CodingPractice {
+  id         String    @id
+  userId     String
+  platform   String
+  title      String
+  difficulty String
+  topic      String    @default("")
+  date       String
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model CodingProject {
+  id         String    @id
+  userId     String
+  title      String
+  status     String    @default("active")
+  milestones Json      @default("[]")
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+model WeeklyCodingBlock {
+  id        String    @id
+  userId    String
+  dayOfWeek Int
+  title     String
+  isFixed   Boolean   @default(true)
+  startTime String
+  endTime   String
+  version   Int       @default(1)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dayOfWeek])
+}
+
+model CodingNote {
+  id        String    @id
+  userId    String
+  title     String
+  content   String    @default("")
+  language  String    @default("typescript")
+  version   Int       @default(1)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+model TradingPair {
+  id        String    @id
+  userId    String
+  symbol    String
+  isActive  Boolean   @default(false)
+  version   Int       @default(1)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+}
+
+model TradingStrategy {
+  id            String    @id
+  userId        String
+  name          String
+  entryRules    String    @default("")
+  exitRules     String    @default("")
+  defaultRR     String    @default("1:2")
+  isActive      Boolean   @default(false)
+  effectiveFrom DateTime  @default(now())
+  effectiveTo   DateTime?
+  version       Int       @default(1)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive, effectiveFrom])
+}
+
+model TradeJournalEntry {
+  id            String    @id
+  userId        String
+  pair          String
+  direction     String
+  rr            String    @default("1:2")
+  result        String
+  followedRules Boolean   @default(true)
+  notes         String    @default("")
+  tradedAt      DateTime  @default(now())
+  version       Int       @default(1)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, tradedAt])
+}
+
+model Note {
+  id         String    @id
+  userId     String
+  title      String
+  content    String    @default("")
+  folder     String    @default("General")
+  tags       Json      @default("[]")
+  isPinned   Boolean   @default(false)
+  isJournal  Boolean   @default(false)
+  isArchived Boolean   @default(false)
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+model SyncLog {
+  id               String   @id @default(uuid())
+  userId           String
+  clientMutationId String   @unique
+  entityType       String
+  entityId         String
+  action           String
+  appliedAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, appliedAt])
+}

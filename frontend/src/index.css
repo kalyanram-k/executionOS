@@ -1,0 +1,194 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Core Canvas & Surfaces */
+  --ex-canvas: #F8F7F4;
+  --ex-surface: #FFFFFF;
+  --ex-surface-subtle: #F2F1EC;
+  --ex-border: #E6E4DC;
+  --ex-border-strong: #D6D3C9;
+
+  /* Official Pastel Tints */
+  --ex-sage: #EAF2ED;
+  --ex-pale: #F1F6EE;
+  --ex-lavender: #F0EDF6;
+  --ex-sand: #F5F1E8;
+
+  /* Softer, Lighter Botanical Forest Green (reduced visual weight/thickness) */
+  --ex-primary: #346657;
+  --ex-primary-hover: #2B5649;
+  --ex-primary-soft: #E5F0EB;
+  --ex-primary-focus: #315E51;
+  --ex-primary-ink: #FAFBF9;
+
+  /* Light Harmonious Chart Palette */
+  --chart-sage: #7CB39D;
+  --chart-mint: #8CC4A8;
+  --chart-lavender: #A396CB;
+  --chart-sand: #D3B489;
+  --chart-mist: #84A9BA;
+  --chart-rose: #D18E8E;
+
+  /* Typography */
+  --ex-ink: #1C2623;
+  --ex-ink-secondary: #56645E;
+  --ex-ink-muted: #7C8983;
+
+  /* Semantic Status */
+  --ex-positive: #2D7D5C;
+  --ex-warning: #A67527;
+  --ex-negative: #B84A4A;
+
+  /* Typography Families */
+  --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.dark {
+  --ex-canvas: #121715;
+  --ex-surface: #19201D;
+  --ex-surface-subtle: #212A26;
+  --ex-border: #2B3732;
+  --ex-border-strong: #394842;
+
+  --ex-sage: #1D2C26;
+  --ex-pale: #1F2D23;
+  --ex-lavender: #25212E;
+  --ex-sand: #28251F;
+
+  --ex-primary: #3E7866;
+  --ex-primary-hover: #4A8C78;
+  --ex-primary-soft: #1F3931;
+  --ex-primary-focus: #294E43;
+  --ex-primary-ink: #F4F7F5;
+
+  --chart-sage: #6FA892;
+  --chart-mint: #7FB89C;
+  --chart-lavender: #9D90C7;
+  --chart-sand: #C9AA80;
+  --chart-mist: #7AA0B2;
+  --chart-rose: #C88484;
+
+  --ex-ink: #EFF2F0;
+  --ex-ink-secondary: #B4C0BA;
+  --ex-ink-muted: #84928B;
+
+  --ex-positive: #56BD91;
+  --ex-warning: #E0A84B;
+  --ex-negative: #E07070;
+}
+
+/* Accent Color Presets — lighter, balanced tones */
+[data-accent="forest"] {
+  --ex-primary: #346657;
+  --ex-primary-hover: #2B5649;
+  --ex-primary-soft: #E5F0EB;
+  --ex-primary-focus: #315E51;
+}
+.dark[data-accent="forest"] {
+  --ex-primary: #3E7866;
+  --ex-primary-hover: #4A8C78;
+  --ex-primary-soft: #1F3931;
+  --ex-primary-focus: #294E43;
+}
+
+[data-accent="pine"] {
+  --ex-primary: #3B6E5C;
+  --ex-primary-hover: #305C4D;
+  --ex-primary-soft: #E6F1EC;
+  --ex-primary-focus: #366454;
+}
+.dark[data-accent="pine"] {
+  --ex-primary: #45806B;
+  --ex-primary-hover: #52947D;
+  --ex-primary-soft: #203A31;
+  --ex-primary-focus: #2D5446;
+}
+
+[data-accent="moss"] {
+  --ex-primary: #4A6A4B;
+  --ex-primary-hover: #3E593F;
+  --ex-primary-soft: #ECF2EA;
+  --ex-primary-focus: #446145;
+}
+.dark[data-accent="moss"] {
+  --ex-primary: #577C58;
+  --ex-primary-hover: #658E66;
+  --ex-primary-soft: #243525;
+  --ex-primary-focus: #354D36;
+}
+
+[data-accent="slate"] {
+  --ex-primary: #3F5A64;
+  --ex-primary-hover: #344B54;
+  --ex-primary-soft: #E8F0F2;
+  --ex-primary-focus: #39525C;
+}
+.dark[data-accent="slate"] {
+  --ex-primary: #4B6B77;
+  --ex-primary-hover: #587D8B;
+  --ex-primary-soft: #203036;
+  --ex-primary-focus: #2F444C;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    background-color: var(--ex-canvas);
+    color: var(--ex-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--ex-canvas);
+    color: var(--ex-ink);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #18221F !important;
+  }
+}

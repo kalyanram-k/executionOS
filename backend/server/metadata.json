@@ -1,0 +1,6 @@
+{
+  "name": "EXECUTION",
+  "description": "A calm, mobile-first personal life-management system for tracking dashboard priorities, gym, coding, trading, notes, tasks, goals, calendar, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
