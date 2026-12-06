@@ -11,7 +11,7 @@ import {
   Code2,
 } from 'lucide-react';
 import { NoteItem } from '../types/execution';
-import { formatOffsetDate } from '../data/sampleData';
+import { formatOffsetDate } from '../utils/date';
 import { useExecution } from '../context/ExecutionContext';
 import {
   Button,

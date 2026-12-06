@@ -46,7 +46,6 @@ export const SettingsScreen: React.FC = () => {
     updateData,
     toggleWidgetVisibility,
     moveWidget,
-    resetToSampleData,
     clearWorkspaceData,
     showToast,
   } = useExecution();
@@ -506,17 +505,6 @@ export const SettingsScreen: React.FC = () => {
               </div>
               <Button variant="secondary" size="sm" onClick={() => setActiveSection(AppSection.Bin)}>
                 <Trash2 className="w-4 h-4" /> Open Bin
-              </Button>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-t border-[var(--ex-border)]">
-              <div>
-                <p className="text-sm font-medium">Restore sample preview data</p>
-                <p className="text-xs text-[var(--ex-ink-secondary)]">
-                  Reload realistic preview data across Dashboard, Gym, Coding, Trading, and more.
-                </p>
-              </div>
-              <Button variant="secondary" size="sm" onClick={resetToSampleData}>
-                <RotateCcw className="w-4 h-4" /> Load sample data
               </Button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--ex-border)]">

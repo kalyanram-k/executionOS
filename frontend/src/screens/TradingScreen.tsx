@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Check, Trash2 } from 'lucide-react';
 import { TradeDirection, TradeJournalEntry, TradeResult } from '../types/execution';
-import { formatOffsetDate } from '../data/sampleData';
+import { formatOffsetDate } from '../utils/date';
 import { useExecution } from '../context/ExecutionContext';
 import {
   Button,

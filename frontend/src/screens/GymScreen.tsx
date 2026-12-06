@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Minus, Check, Droplets, Trash2 } from 'lucide-react';
 import { BodyPartCategory, NutritionEntry, WorkoutExercise } from '../types/execution';
-import { formatOffsetDate } from '../data/sampleData';
+import { formatOffsetDate } from '../utils/date';
 import { useExecution } from '../context/ExecutionContext';
 import {
   Button,

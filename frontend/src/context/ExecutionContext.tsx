@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { localStore } from '../services/localStore';
-import { syncEngine, type SyncStatusSnapshot } from '../services/syncEngine';
+import { apiFetch, getAccessToken } from '../services/apiClient';
+
+export interface SyncStatusSnapshot {
+  state: 'idle' | 'syncing' | 'offline' | 'error';
+  pendingCount: number;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
 import {
   AppSection,
   CalendarEvent,
@@ -27,9 +33,8 @@ import {
 } from '../types/execution';
 import {
   createEmptyWorkspaceData,
-  createSampleWorkspaceData,
-  formatOffsetDate,
 } from '../data/sampleData';
+import { formatOffsetDate } from '../utils/date';
 
 const STORAGE_KEY = 'execution_workspace_v1';
 const DATA_MODE_KEY = 'execution_data_mode_v1';
@@ -63,12 +68,13 @@ interface ExecutionContextValue {
   restoreAllFromBin: () => void;
   deletePermanentlyFromBin: (binId: string) => void;
   emptyBin: () => void;
-  resetToSampleData: () => void;
   clearWorkspaceData: () => void;
   toast: ToastMessage | null;
   showToast: (text: string) => void;
   syncStatus: SyncStatusSnapshot;
   triggerSync: () => Promise<void>;
+  isLoading: boolean;
+  cloudError: string | null;
 }
 
 const ExecutionContext = createContext<ExecutionContextValue | null>(null);
@@ -85,19 +91,7 @@ function hydrateWorkspace(parsed: ExecutionWorkspaceData): ExecutionWorkspaceDat
 }
 
 function loadInitialData(): { data: ExecutionWorkspaceData; mode: DataSourceMode } {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const savedMode = localStorage.getItem(DATA_MODE_KEY) as DataSourceMode | null;
-    if (raw) {
-      const parsed = JSON.parse(raw) as ExecutionWorkspaceData;
-      if (parsed && parsed.gym && parsed.coding && parsed.trading && parsed.settings) {
-        return { data: hydrateWorkspace(parsed), mode: savedMode || 'sample' };
-      }
-    }
-  } catch {
-    // Fallback cleanly to sample preview data
-  }
-  return { data: createSampleWorkspaceData(), mode: 'sample' };
+  return { data: createEmptyWorkspaceData(), mode: 'custom' };
 }
 
 function restoreRecordIntoWorkspace(
@@ -234,28 +228,72 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     lastSyncedAt: null,
     lastError: null,
   });
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [cloudError, setCloudError] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = syncEngine.subscribe(setSyncStatus);
-    void syncEngine.start();
-
-    // Hydrate from IndexedDB (Web) or SQLite (Android)
+    // Hydrate from Supabase cloud API when authenticated
     void (async () => {
       try {
-        const stored = await localStore.getItem<ExecutionWorkspaceData>(STORAGE_KEY);
-        const storedMode = await localStore.getItem<DataSourceMode>(DATA_MODE_KEY);
-        if (stored && stored.gym && stored.coding && stored.trading && stored.settings) {
-          setData(hydrateWorkspace(stored));
-          if (storedMode) setDataMode(storedMode);
+        const token = await getAccessToken();
+        if (token) {
+          setIsLoading(true);
+          setCloudError(null);
+          const res = await apiFetch('/api/workspace');
+          if (!res.ok) {
+            throw new Error(`Failed to load workspace (${res.status})`);
+          }
+          const cloud = await res.json();
+          setData((prev) =>
+            hydrateWorkspace({
+              ...prev,
+              tasks: cloud.tasks ?? [],
+              goals: cloud.goals ?? [],
+              calendarEvents: cloud.calendarEvents ?? [],
+              gym: {
+                ...prev.gym,
+                exercises: cloud.workoutExercises ?? [],
+                workoutLogs: cloud.workoutLogs ?? [],
+                weightEntries: cloud.weightEntries ?? [],
+                nutritionEntries: cloud.nutritionEntries ?? [],
+              },
+              coding: {
+                ...prev.coding,
+                goals: cloud.codingGoals ?? [],
+                learningTopics: cloud.learningTopics ?? [],
+                practiceRecords: cloud.codingPractices ?? [],
+                projects: cloud.codingProjects ?? [],
+                weeklyPlanner: cloud.weeklyCodingBlocks ?? [],
+                notes: cloud.codingNotes ?? [],
+              },
+              trading: {
+                ...prev.trading,
+                pairs: cloud.tradingPairs ?? [],
+                strategies: cloud.tradingStrategies ?? [],
+                journal: cloud.tradeJournal ?? [],
+              },
+              notepad: {
+                ...prev.notepad,
+                notes: cloud.notes ?? [],
+              },
+              dashboardWidgets:
+                Array.isArray(cloud.settings?.dashboardWidgets) && cloud.settings.dashboardWidgets.length > 0
+                  ? cloud.settings.dashboardWidgets
+                  : prev.dashboardWidgets,
+              settings: {
+                ...prev.settings,
+                ...(cloud.settings?.preferences ?? {}),
+              },
+            })
+          );
+          setDataMode('custom');
         }
-      } catch {
-        // Keep initial state on read error
+      } catch (err) {
+        setCloudError(err instanceof Error ? err.message : 'Failed to load cloud workspace');
+      } finally {
+        setIsLoading(false);
       }
     })();
-
-    return () => {
-      unsubscribe();
-    };
   }, []);
 
   const showToast = useCallback((text: string) => {
@@ -285,13 +323,8 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [data.settings.appearance]);
 
-  useEffect(() => {
-    void localStore.setItem(STORAGE_KEY, data);
-    void localStore.setItem(DATA_MODE_KEY, dataMode);
-  }, [data, dataMode]);
-
   const triggerSync = useCallback(async () => {
-    await syncEngine.syncNow();
+    setSyncStatus((prev) => ({ ...prev, lastSyncedAt: new Date().toISOString() }));
   }, []);
 
   const setActiveSection = useCallback((section: AppSection) => {
@@ -299,11 +332,100 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
+  const persistDiff = useCallback(
+    async (prev: ExecutionWorkspaceData, next: ExecutionWorkspaceData) => {
+      const token = await getAccessToken();
+      if (!token) {
+        setCloudError('Sign in required to save changes to Supabase.');
+        return;
+      }
+
+      const syncCollection = async <T extends { id: string }>(
+        entityType: string,
+        oldList: T[],
+        newList: T[]
+      ) => {
+        const oldMap = new Map(oldList.map((item) => [item.id, item]));
+        const newMap = new Map(newList.map((item) => [item.id, item]));
+
+        for (const item of newList) {
+          const prevItem = oldMap.get(item.id);
+          if (!prevItem || JSON.stringify(prevItem) !== JSON.stringify(item)) {
+            const res = await apiFetch(`/api/workspace/${entityType}`, {
+              method: 'POST',
+              body: JSON.stringify({ id: item.id, payload: item }),
+            });
+            if (!res.ok) {
+              throw new Error(`Failed to save ${entityType} (${res.status})`);
+            }
+          }
+        }
+
+        for (const oldItem of oldList) {
+          if (!newMap.has(oldItem.id)) {
+            const res = await apiFetch(`/api/workspace/${entityType}/${encodeURIComponent(oldItem.id)}`, {
+              method: 'DELETE',
+            });
+            if (!res.ok && res.status !== 404) {
+              throw new Error(`Failed to delete ${entityType} (${res.status})`);
+            }
+          }
+        }
+      };
+
+      try {
+        setCloudError(null);
+        await syncCollection('task', prev.tasks, next.tasks);
+        await syncCollection('goal', prev.goals, next.goals);
+        await syncCollection('calendarEvent', prev.calendarEvents, next.calendarEvents);
+        await syncCollection('workoutExercise', prev.gym.exercises, next.gym.exercises);
+        await syncCollection('workoutLog', prev.gym.workoutLogs, next.gym.workoutLogs);
+        await syncCollection('weightEntry', prev.gym.weightEntries, next.gym.weightEntries);
+        await syncCollection('nutritionEntry', prev.gym.nutritionEntries, next.gym.nutritionEntries);
+        await syncCollection('codingGoal', prev.coding.goals, next.coding.goals);
+        await syncCollection('learningTopic', prev.coding.learningTopics, next.coding.learningTopics);
+        await syncCollection('codingPractice', prev.coding.practiceRecords, next.coding.practiceRecords);
+        await syncCollection('codingProject', prev.coding.projects, next.coding.projects);
+        await syncCollection('weeklyCodingBlock', prev.coding.weeklyPlanner, next.coding.weeklyPlanner);
+        await syncCollection('codingNote', prev.coding.notes, next.coding.notes);
+        await syncCollection('tradingPair', prev.trading.pairs, next.trading.pairs);
+        await syncCollection('tradingStrategy', prev.trading.strategies, next.trading.strategies);
+        await syncCollection('tradeJournalEntry', prev.trading.journal, next.trading.journal);
+        await syncCollection('note', prev.notepad.notes, next.notepad.notes);
+
+        if (
+          JSON.stringify(prev.dashboardWidgets) !== JSON.stringify(next.dashboardWidgets) ||
+          JSON.stringify(prev.settings) !== JSON.stringify(next.settings)
+        ) {
+          const res = await apiFetch('/api/workspace/settings', {
+            method: 'PUT',
+            body: JSON.stringify({
+              dashboardWidgets: next.dashboardWidgets,
+              preferences: next.settings,
+            }),
+          });
+          if (!res.ok) {
+            throw new Error(`Failed to save settings (${res.status})`);
+          }
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Cloud save failed';
+        setCloudError(msg);
+        showToast(msg);
+      }
+    },
+    [showToast]
+  );
+
   const updateData = useCallback(
     (updater: (prev: ExecutionWorkspaceData) => ExecutionWorkspaceData) => {
-      setData((prev) => updater(prev));
+      setData((prev) => {
+        const next = updater(prev);
+        void persistDiff(prev, next);
+        return next;
+      });
     },
-    []
+    [persistDiff]
   );
 
   const toggleWidgetVisibility = useCallback((id: DashboardWidgetId) => {
@@ -398,13 +520,6 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     showToast('Recycle Bin emptied');
   }, [showToast]);
 
-  const resetToSampleData = useCallback(() => {
-    const fresh = createSampleWorkspaceData();
-    setData(fresh);
-    setDataMode('sample');
-    showToast('Sample preview data restored');
-  }, [showToast]);
-
   const clearWorkspaceData = useCallback(() => {
     const blank = createEmptyWorkspaceData();
     setData(blank);
@@ -427,12 +542,13 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         restoreAllFromBin,
         deletePermanentlyFromBin,
         emptyBin,
-        resetToSampleData,
         clearWorkspaceData,
         toast,
         showToast,
         syncStatus,
         triggerSync,
+        isLoading,
+        cloudError,
       }}
     >
       {children}

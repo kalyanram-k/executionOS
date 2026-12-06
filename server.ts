@@ -9,7 +9,7 @@ import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import authRouter from './backend/server/auth.js';
-import syncRouter from './backend/server/sync.js';
+import workspaceRouter from './backend/server/workspace.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -416,7 +416,7 @@ async function startServer() {
   });
 
   app.use('/api/auth', authLimiter, authRouter);
-  app.use('/api/sync', apiLimiter, syncRouter);
+  app.use('/api/workspace', apiLimiter, workspaceRouter);
 
   app.get('/api/coding/platform-profile', async (req, res) => {
     const platform = String(req.query.platform || '');

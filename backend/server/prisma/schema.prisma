@@ -36,6 +36,18 @@ model User {
   tradeJournal      TradeJournalEntry[]
   notes             Note[]
   syncLogs          SyncLog[]
+  settings          UserSettings?
+}
+
+model UserSettings {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  dashboardWidgets Json     @default("[]")
+  preferences      Json     @default("{}")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model RefreshToken {

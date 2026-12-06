@@ -1,5 +1,4 @@
 import { apiFetch, clearTokens, setTokens } from './apiClient';
-import { syncEngine } from './syncEngine';
 
 export interface AuthUser {
   id: string;
@@ -22,7 +21,6 @@ export async function registerUser(
     throw new Error(data.error || 'Registration failed');
   }
   await setTokens(data.accessToken, data.refreshToken);
-  void syncEngine.syncNow();
   return data.user as AuthUser;
 }
 
@@ -36,7 +34,6 @@ export async function loginUser(email: string, password: string): Promise<AuthUs
     throw new Error(data.error || 'Login failed');
   }
   await setTokens(data.accessToken, data.refreshToken);
-  void syncEngine.syncNow();
   return data.user as AuthUser;
 }
 
