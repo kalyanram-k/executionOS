@@ -227,7 +227,6 @@ export function createSampleWorkspaceData(): ExecutionWorkspaceData {
           milestones: [
             { id: 'm-1', title: 'Core transaction schema & CSV importer', completed: true },
             { id: 'm-2', title: 'Monthly cashflow breakdown charts', completed: true },
-            { id: 'm-3', title: 'Recurring bill detection rules', completed: true },
             { id: 'm-4', title: 'Offline local export & verification tests', completed: false },
           ],
         },

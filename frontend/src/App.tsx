@@ -3,10 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppSection } from './types/execution';
 import { ExecutionProvider, useExecution } from './context/ExecutionContext';
 import { AppShell } from './components/layout/AppShell';
+import { getAccessToken } from './services/apiClient';
+import { AuthScreen } from './screens/AuthScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { TasksScreen } from './screens/TasksScreen';
 import { GoalsScreen } from './screens/GoalsScreen';
@@ -54,8 +56,49 @@ const ActiveSectionRouter: React.FC = () => {
 };
 
 export default function App() {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [authVersion, setAuthVersion] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const token = await getAccessToken();
+      if (!active) return;
+      setAuthenticated(Boolean(token));
+      setAuthChecked(true);
+    })();
+    const handleLogout = () => {
+      setAuthenticated(false);
+    };
+    window.addEventListener('exec-logout', handleLogout);
+    return () => {
+      active = false;
+      window.removeEventListener('exec-logout', handleLogout);
+    };
+  }, []);
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-[var(--ex-bg)] text-[var(--ex-ink-muted)] flex items-center justify-center text-sm">
+        Loading EXECUTION.OS...
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <AuthScreen
+        onAuthSuccess={() => {
+          setAuthenticated(true);
+          setAuthVersion((v) => v + 1);
+        }}
+      />
+    );
+  }
+
   return (
-    <ExecutionProvider>
+    <ExecutionProvider key={authVersion}>
       <AppShell>
         <ActiveSectionRouter />
       </AppShell>

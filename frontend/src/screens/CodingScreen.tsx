@@ -7,6 +7,7 @@ import {
   Link2,
   Unlink,
   Flame,
+  Pencil,
   Trash2,
   Download,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import {
   Button,
   Card,
   EmptyState,
+  ModalSheet,
   ProgressBar,
   SectionHeader,
   SegmentedTabs,
@@ -442,6 +444,63 @@ export const CodingScreen: React.FC = () => {
         payload: target,
       });
     }
+  };
+
+  const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
+  const [editBlockTitle, setEditBlockTitle] = useState('');
+  const [editBlockDay, setEditBlockDay] = useState<WeeklyCodingBlock['day']>('Mon');
+  const [editBlockType, setEditBlockType] = useState<'Fixed' | 'Flexible'>('Fixed');
+  const [editBlockStart, setEditBlockStart] = useState('09:00');
+  const [editBlockEnd, setEditBlockEnd] = useState('10:00');
+  const [editBlockError, setEditBlockError] = useState<string | null>(null);
+
+  const openEditBlock = (blk: WeeklyCodingBlock) => {
+    const parts = (blk.timeLabel || '').split('-').map((s) => s.trim());
+    setEditingBlockId(blk.id);
+    setEditBlockTitle(blk.title);
+    setEditBlockDay(blk.day);
+    setEditBlockType(blk.scheduleType);
+    setEditBlockStart(parts[0] || '09:00');
+    setEditBlockEnd(parts[1] || '10:00');
+    setEditBlockError(null);
+  };
+
+  const saveEditBlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBlockId) return;
+    if (!editBlockTitle.trim()) {
+      setEditBlockError('Block title is required.');
+      return;
+    }
+    if (!editBlockStart || !editBlockEnd || editBlockEnd <= editBlockStart) {
+      setEditBlockError('End time must be later than start time.');
+      return;
+    }
+    const [sh, sm] = editBlockStart.split(':').map(Number);
+    const [eh, em] = editBlockEnd.split(':').map(Number);
+    const computedHours = Math.max(0.5, Number((((eh * 60 + em) - (sh * 60 + sm)) / 60).toFixed(1)));
+    const nextLabel = `${editBlockStart} - ${editBlockEnd}`;
+
+    updateData((prev) => ({
+      ...prev,
+      coding: {
+        ...prev.coding,
+        weeklyPlanner: prev.coding.weeklyPlanner.map((b) =>
+          b.id === editingBlockId
+            ? {
+                ...b,
+                title: editBlockTitle.trim(),
+                day: editBlockDay,
+                scheduleType: editBlockType,
+                timeLabel: nextLabel,
+                hours: computedHours,
+              }
+            : b
+        ),
+      },
+    }));
+    setEditingBlockId(null);
+    showToast('Weekly block updated');
   };
 
   const addCodingNote = (e: React.FormEvent) => {
@@ -1172,6 +1231,14 @@ export const CodingScreen: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    aria-label={`Edit ${blk.title}`}
+                    onClick={() => openEditBlock(blk)}
+                    className="min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center text-[var(--ex-ink-muted)] hover:text-[var(--ex-ink)] cursor-pointer shrink-0"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     aria-label={`Delete ${blk.title}`}
                     onClick={() => deletePlannerBlock(blk.id)}
                     className="min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center text-[var(--ex-ink-muted)] hover:text-[var(--ex-negative)] cursor-pointer shrink-0"
@@ -1437,6 +1504,93 @@ export const CodingScreen: React.FC = () => {
           </Card>
         </div>
       )}
+
+      <ModalSheet
+        open={Boolean(editingBlockId)}
+        onClose={() => setEditingBlockId(null)}
+        title="Edit Weekly Block"
+        subtitle="Update your scheduled coding block."
+      >
+        <form onSubmit={saveEditBlock} className="space-y-3.5">
+          {editBlockError && (
+            <p className="text-xs text-[var(--ex-negative)]">{editBlockError}</p>
+          )}
+          <div>
+            <label className={labelClass} htmlFor="edit-wb-title">
+              Title
+            </label>
+            <input
+              id="edit-wb-title"
+              type="text"
+              required
+              value={editBlockTitle}
+              onChange={(e) => setEditBlockTitle(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className={labelClass} htmlFor="edit-wb-day">
+                Day
+              </label>
+              <SelectField
+                id="edit-wb-day"
+                value={editBlockDay}
+                onChange={(v) => setEditBlockDay(v as WeeklyCodingBlock['day'])}
+                options={DAYS.map((d) => ({ value: d, label: d }))}
+              />
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="edit-wb-type">
+                Schedule type
+              </label>
+              <SelectField
+                id="edit-wb-type"
+                value={editBlockType}
+                onChange={(v) => setEditBlockType(v as 'Fixed' | 'Flexible')}
+                options={[
+                  { value: 'Fixed', label: 'Fixed' },
+                  { value: 'Flexible', label: 'Flexible' },
+                ]}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className={labelClass} htmlFor="edit-wb-start">
+                Start time
+              </label>
+              <input
+                id="edit-wb-start"
+                type="time"
+                required
+                value={editBlockStart}
+                onChange={(e) => setEditBlockStart(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="edit-wb-end">
+                End time
+              </label>
+              <input
+                id="edit-wb-end"
+                type="time"
+                required
+                value={editBlockEnd}
+                onChange={(e) => setEditBlockEnd(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" type="button" onClick={() => setEditingBlockId(null)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save changes</Button>
+          </div>
+        </form>
+      </ModalSheet>
     </div>
   );
 };

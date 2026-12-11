@@ -336,7 +336,9 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     async (prev: ExecutionWorkspaceData, next: ExecutionWorkspaceData) => {
       const token = await getAccessToken();
       if (!token) {
-        setCloudError('Sign in required to save changes to Supabase.');
+        const msg = 'Sign in required to save changes to Supabase.';
+        setCloudError(msg);
+        showToast(msg);
         return;
       }
 
@@ -428,28 +430,34 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [persistDiff]
   );
 
-  const toggleWidgetVisibility = useCallback((id: DashboardWidgetId) => {
-    setData((prev) => ({
-      ...prev,
-      dashboardWidgets: prev.dashboardWidgets.map((w) =>
-        w.id === id ? { ...w, visible: !w.visible } : w
-      ),
-    }));
-  }, []);
+  const toggleWidgetVisibility = useCallback(
+    (id: DashboardWidgetId) => {
+      updateData((prev) => ({
+        ...prev,
+        dashboardWidgets: prev.dashboardWidgets.map((w) =>
+          w.id === id ? { ...w, visible: !w.visible } : w
+        ),
+      }));
+    },
+    [updateData]
+  );
 
-  const moveWidget = useCallback((id: DashboardWidgetId, direction: 'up' | 'down') => {
-    setData((prev) => {
-      const list = [...prev.dashboardWidgets];
-      const idx = list.findIndex((w) => w.id === id);
-      if (idx === -1) return prev;
-      const target = direction === 'up' ? idx - 1 : idx + 1;
-      if (target < 0 || target >= list.length) return prev;
-      const temp = list[idx];
-      list[idx] = list[target];
-      list[target] = temp;
-      return { ...prev, dashboardWidgets: list };
-    });
-  }, []);
+  const moveWidget = useCallback(
+    (id: DashboardWidgetId, direction: 'up' | 'down') => {
+      updateData((prev) => {
+        const list = [...prev.dashboardWidgets];
+        const idx = list.findIndex((w) => w.id === id);
+        if (idx === -1) return prev;
+        const target = direction === 'up' ? idx - 1 : idx + 1;
+        if (target < 0 || target >= list.length) return prev;
+        const temp = list[idx];
+        list[idx] = list[target];
+        list[target] = temp;
+        return { ...prev, dashboardWidgets: list };
+      });
+    },
+    [updateData]
+  );
 
   const archiveToBin = useCallback(
     (item: AddToBinInput) => {
@@ -470,7 +478,7 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const restoreFromBin = useCallback(
     (binId: string) => {
       let restoredTitle = 'Item';
-      setData((prev) => {
+      updateData((prev) => {
         const target = prev.recycleBin.find((r) => r.id === binId);
         if (!target) return prev;
         restoredTitle = target.itemLabel;
@@ -482,11 +490,11 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
       showToast(`${restoredTitle} restored`);
     },
-    [showToast]
+    [updateData, showToast]
   );
 
   const restoreAllFromBin = useCallback(() => {
-    setData((prev) => {
+    updateData((prev) => {
       if (prev.recycleBin.length === 0) return prev;
       let acc = prev;
       for (const rec of [...prev.recycleBin].reverse()) {
@@ -495,7 +503,7 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { ...acc, recycleBin: [] };
     });
     showToast('All deleted items restored');
-  }, [showToast]);
+  }, [updateData, showToast]);
 
   const deletePermanentlyFromBin = useCallback(
     (binId: string) => {
@@ -509,7 +517,7 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const emptyBin = useCallback(() => {
-    setData((prev) => ({
+    updateData((prev) => ({
       ...prev,
       recycleBin: [],
       notepad: {
@@ -518,7 +526,7 @@ export const ExecutionProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       },
     }));
     showToast('Recycle Bin emptied');
-  }, [showToast]);
+  }, [updateData, showToast]);
 
   const clearWorkspaceData = useCallback(() => {
     const blank = createEmptyWorkspaceData();

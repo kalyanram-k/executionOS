@@ -71,7 +71,6 @@ model Task {
   deadline      DateTime?
   category      String    @default("General")
   subtasks      Json      @default("[]")
-  recurringRule String?
   goalId        String?
   version       Int       @default(1)
   createdAt     DateTime  @default(now())
@@ -110,7 +109,6 @@ model CalendarEvent {
   type             String    @default("personal")
   startAt          DateTime
   endAt            DateTime?
-  recurringRule    String?
   linkedEntityType String?
   linkedEntityId   String?
   version          Int       @default(1)

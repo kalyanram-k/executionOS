@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Plus,
   Check,
-  Repeat,
   Bell,
   Trash2,
   ChevronRight,
@@ -11,7 +10,6 @@ import {
   TaskCategory,
   TaskItem,
   TaskPriority,
-  TaskRecurrence,
   TaskStatus,
 } from '../types/execution';
 import { formatOffsetDate } from '../utils/date';
@@ -30,12 +28,11 @@ import {
 import { DatePickerField, SelectField, TimePickerField } from '../components/ui/Pickers';
 import { SimpleBarChart } from '../components/ui/Charts';
 
-type TasksTab = 'overview' | 'list' | 'kanban' | 'calendar' | 'upcoming' | 'recurring' | 'analytics';
+type TasksTab = 'overview' | 'list' | 'kanban' | 'calendar' | 'upcoming' | 'analytics';
 
 const CATEGORIES: TaskCategory[] = ['Personal', 'Work', 'Gym', 'Coding', 'Trading'];
 const PRIORITIES: TaskPriority[] = ['High', 'Medium', 'Low'];
 const STATUSES: TaskStatus[] = ['To Do', 'In Progress', 'Done'];
-const RECURRENCES: TaskRecurrence[] = ['None', 'Daily', 'Weekly', 'Monthly'];
 
 export const TasksScreen: React.FC = () => {
   const { data, updateData, archiveToBin, showToast } = useExecution();
@@ -52,7 +49,6 @@ export const TasksScreen: React.FC = () => {
   const [category, setCategory] = useState<TaskCategory>('Personal');
   const [deadline, setDeadline] = useState(formatOffsetDate(0));
   const [reminder, setReminder] = useState('');
-  const [recurrence, setRecurrence] = useState<TaskRecurrence>('None');
   const [subtaskDraft, setSubtaskDraft] = useState('');
   const [subtasks, setSubtasks] = useState<string[]>([]);
 
@@ -81,7 +77,7 @@ export const TasksScreen: React.FC = () => {
       category,
       deadline,
       reminder: reminder.trim() || undefined,
-      recurrence,
+      recurrence: 'None',
       subtasks: subtasks.map((st, i) => ({
         id: `st-${Date.now()}-${i}`,
         title: st,
@@ -94,7 +90,6 @@ export const TasksScreen: React.FC = () => {
     setSubtasks([]);
     setSubtaskDraft('');
     setReminder('');
-    setRecurrence('None');
     setCreateOpen(false);
     showToast('Task added');
   };
@@ -142,8 +137,7 @@ export const TasksScreen: React.FC = () => {
 
   const completedCount = data.tasks.filter((t) => t.status === 'Done').length;
   const openCount = data.tasks.length - completedCount;
-  const recurringTasks = data.tasks.filter((t) => t.recurrence !== 'None');
-
+ 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, TaskItem[]>();
     [...data.tasks]
@@ -236,14 +230,6 @@ export const TasksScreen: React.FC = () => {
                   </span>
                 </>
               )}
-              {task.recurrence !== 'None' && (
-                <>
-                  <span>·</span>
-                  <span className="inline-flex items-center gap-1">
-                    <Repeat className="w-3 h-3" /> {task.recurrence}
-                  </span>
-                </>
-              )}
             </div>
 
             {task.subtasks.length > 0 && (
@@ -281,7 +267,7 @@ export const TasksScreen: React.FC = () => {
     <div className="space-y-5">
       <SectionHeader
         title="Tasks"
-        subtitle="Organize daily actions, deadlines, subtasks, and recurring routines."
+        subtitle="Organize daily actions, deadlines, subtasks."
         action={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="w-4 h-4" /> New task
@@ -298,7 +284,6 @@ export const TasksScreen: React.FC = () => {
           { value: 'kanban', label: 'Kanban' },
           { value: 'calendar', label: 'Calendar' },
           { value: 'upcoming', label: 'Upcoming' },
-          { value: 'recurring', label: 'Recurring' },
           { value: 'analytics', label: 'Analytics' },
         ]}
       />
@@ -322,12 +307,6 @@ export const TasksScreen: React.FC = () => {
               <p className="text-xs text-[var(--ex-ink-secondary)]">Due Today</p>
               <p className="font-heading text-3xl font-semibold tabular-nums mt-1">
                 {data.tasks.filter((t) => t.deadline === today && t.status !== 'Done').length}
-              </p>
-            </Card>
-            <Card tone="lavender" padding="md">
-              <p className="text-xs text-[var(--ex-ink-secondary)]">Recurring</p>
-              <p className="font-heading text-3xl font-semibold tabular-nums mt-1">
-                {recurringTasks.length}
               </p>
             </Card>
           </div>
@@ -509,22 +488,7 @@ export const TasksScreen: React.FC = () => {
         </div>
       )}
 
-      {tab === 'recurring' && (
-        <Card padding="md">
-          <h2 className="font-heading text-base font-semibold mb-3">Recurring Routines</h2>
-          {recurringTasks.length === 0 ? (
-            <EmptyState
-              title="No recurring tasks"
-              description="Set a daily, weekly, or monthly schedule when creating a task."
-              action={<Button onClick={() => setCreateOpen(true)}>Add recurring task</Button>}
-            />
-          ) : (
-            <div className="divide-y divide-[var(--ex-border)]">
-              {recurringTasks.map(renderTaskRow)}
-            </div>
-          )}
-        </Card>
-      )}
+      
 
       {tab === 'analytics' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -644,18 +608,6 @@ export const TasksScreen: React.FC = () => {
                 placeholder="No reminder"
               />
             </div>
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="task-recurrence">
-              Recurrence
-            </label>
-            <SelectField
-              id="task-recurrence"
-              value={recurrence}
-              onChange={(v) => setRecurrence(v as TaskRecurrence)}
-              options={RECURRENCES.map((r) => ({ value: r, label: r }))}
-            />
           </div>
 
           <div>

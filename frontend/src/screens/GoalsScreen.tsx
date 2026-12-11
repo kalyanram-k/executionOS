@@ -259,11 +259,11 @@ export const GoalsScreen: React.FC = () => {
           {/* Milestones */}
           <Card padding="md" className="space-y-4">
             <h2 className="font-heading text-base font-semibold">Milestones</h2>
-            {selectedGoal.milestones.length === 0 ? (
+            {(selectedGoal.milestones ?? []).length === 0 ? (
               <p className="text-sm text-[var(--ex-ink-muted)]">No milestones added yet.</p>
             ) : (
               <div className="divide-y divide-[var(--ex-border)]">
-                {selectedGoal.milestones.map((m) => (
+                {(selectedGoal.milestones ?? []).map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -351,7 +351,7 @@ export const GoalsScreen: React.FC = () => {
             </div>
 
             <div className="divide-y divide-[var(--ex-border)] pt-2">
-              {selectedGoal.progressHistory.map((entry) => (
+              {(selectedGoal.progressHistory ?? []).map((entry) => (
                 <div key={entry.id} className="py-2.5 first:pt-0">
                   <p className="text-xs font-medium text-[var(--ex-ink-muted)] tabular-nums">
                     {entry.date} · {entry.percentage}%
@@ -385,9 +385,9 @@ export const GoalsScreen: React.FC = () => {
               </Button>
             </div>
           </div>
-          {selectedGoal.reviews.length > 0 && (
+          {(selectedGoal.reviews ?? []).length > 0 && (
             <div className="divide-y divide-[var(--ex-border)]">
-              {selectedGoal.reviews.map((rev) => (
+              {(selectedGoal.reviews ?? []).map((rev) => (
                 <div key={rev.id} className="py-3">
                   <p className="text-xs text-[var(--ex-ink-muted)] tabular-nums">{rev.date}</p>
                   <p className="text-sm font-medium text-[var(--ex-ink)] mt-1">{rev.summary}</p>

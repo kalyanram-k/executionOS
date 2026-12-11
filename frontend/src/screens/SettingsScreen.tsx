@@ -5,9 +5,11 @@ import {
   Eye,
   EyeOff,
   Download,
+  LogOut,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
+import { clearTokens } from '../services/apiClient';
 import { AccentPreset, AppSection, ThemeMode } from '../types/execution';
 import { useExecution } from '../context/ExecutionContext';
 import {
@@ -53,6 +55,8 @@ export const SettingsScreen: React.FC = () => {
   const [tab, setTab] = useState<SettingsTab>('profile');
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [downloadingSource, setDownloadingSource] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const downloadSourceFolder = async () => {
     setDownloadingSource(true);
@@ -691,6 +695,56 @@ export const SettingsScreen: React.FC = () => {
             }}
           >
             Yes, start blank
+          </Button>
+        </div>
+      </ModalSheet>
+
+      {/* Account & Session */}
+      <Card padding="md" className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-base font-semibold">Account Session</h2>
+          <p className="text-xs text-[var(--ex-ink-muted)] mt-0.5">
+            Sign out of this device. Your saved workspace remains in Supabase.
+          </p>
+        </div>
+        <Button variant="danger" onClick={() => setLogoutConfirmOpen(true)}>
+          <LogOut className="w-4 h-4" /> Log out
+        </Button>
+      </Card>
+
+      <ModalSheet
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        title="Log out of EXECUTION.OS?"
+        subtitle="This clears your local session tokens and returns to the sign-in screen without deleting any saved data."
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            variant="secondary"
+            disabled={loggingOut}
+            onClick={() => setLogoutConfirmOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            disabled={loggingOut}
+            onClick={async () => {
+              setLoggingOut(true);
+              try {
+                await clearTokens();
+                clearWorkspaceData();
+                setLogoutConfirmOpen(false);
+                showToast('Logged out');
+                window.dispatchEvent(new Event('exec-logout'));
+              } catch {
+                showToast('Failed to log out. Please try again.');
+              } finally {
+                setLoggingOut(false);
+              }
+            }}
+          >
+            {loggingOut ? 'Logging out...' : 'Yes, log out'}
           </Button>
         </div>
       </ModalSheet>

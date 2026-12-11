@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { prisma } from './db.js';
+import { prisma } from './db.ts';
 import { AuthenticatedRequest, requireAuth } from './auth.js';
 
 const router = Router();
@@ -28,23 +28,23 @@ const ENTITY_MODEL_MAP: Record<string, string> = {
 };
 
 const ENTITY_ALLOWED_FIELDS: Record<string, Set<string>> = {
-  task: new Set(['title', 'priority', 'status', 'deadline', 'category', 'subtasks', 'recurringRule', 'goalId']),
+  task: new Set(['title', 'priority', 'status', 'deadline', 'category', 'subtasks',  'goalId']),
   goal: new Set(['title', 'horizon', 'category', 'priority', 'deadline', 'progress', 'milestones']),
-  calendarEvent: new Set(['title', 'type', 'startAt', 'endAt', 'recurringRule', 'linkedEntityType', 'linkedEntityId']),
+  calendarEvent: new Set(['title', 'type', 'startAt', 'endAt',  'linkedEntityType', 'linkedEntityId']),
   gymRunningDay: new Set(['date', 'rounds', 'completed']),
   workoutExercise: new Set(['bodyPart', 'name', 'sets', 'reps', 'weightKg', 'completed']),
-  workoutLog: new Set(['date', 'bodyPart', 'exercises', 'durationMin', 'notes']),
+  workoutLog: new Set(['date', 'bodyPart', 'title', 'exercisesCompleted', 'totalSets', 'notes']),
   weightEntry: new Set(['date', 'weightKg']),
   nutritionEntry: new Set(['date', 'mealName', 'calories', 'proteinG', 'carbsG', 'fatsG']),
   codingGoal: new Set(['title', 'milestones', 'completed']),
   learningTopic: new Set(['title', 'category', 'progress', 'status', 'notes']),
-  codingPractice: new Set(['platform', 'problemTitle', 'difficulty', 'status', 'solvedAt', 'notes']),
+  codingPractice: new Set(['platform', 'title', 'difficulty', 'topic', 'date']),
   codingProject: new Set(['name', 'stack', 'status', 'repoUrl', 'progress', 'notes']),
-  weeklyCodingBlock: new Set(['dayOfWeek', 'topic', 'plannedHours', 'completedHours']),
+  weeklyCodingBlock: new Set(['dayOfWeek', 'title', 'isFixed', 'startTime', 'endTime']),
   codingNote: new Set(['title', 'content', 'tags']),
   tradingPair: new Set(['symbol', 'isActive']),
-  tradingStrategy: new Set(['name', 'rules', 'riskPerTrade', 'timeframe']),
-  tradeJournalEntry: new Set(['pair', 'direction', 'entryPrice', 'exitPrice', 'pnl', 'ruleAdherence', 'notes', 'tradedAt']),
+  tradingStrategy: new Set(['name', 'entryRules', 'exitRules', 'defaultRR', 'isActive', 'effectiveFrom', 'effectiveTo']),
+  tradeJournalEntry: new Set(['pair', 'direction', 'rr', 'result', 'followedRules', 'notes', 'tradedAt']),
   note: new Set(['title', 'content', 'folder', 'tags', 'pinned']),
 };
 
@@ -94,12 +94,69 @@ function normalizePayload(entityType: string, raw: Record<string, unknown>): Rec
     if (input.reps === undefined && input.targetReps !== undefined) {
       input.reps = parseInt(String(input.targetReps), 10) || 10;
     }
+  } else if (entityType === 'workoutLog') {
+    if (input.exercisesCompleted !== undefined) {
+      input.exercisesCompleted = Number(input.exercisesCompleted) || 0;
+    }
+    if (input.totalSets !== undefined) {
+      input.totalSets = Number(input.totalSets) || 0;
+    }
   } else if (entityType === 'task' && input.deadline !== undefined) {
     input.deadline = toDateOrNull(input.deadline);
-  } else if (entityType === 'codingPractice' && input.solvedAt !== undefined) {
-    input.solvedAt = toDateOrNull(input.solvedAt);
-  } else if (entityType === 'tradeJournalEntry' && input.tradedAt !== undefined) {
-    input.tradedAt = toDateOrNull(input.tradedAt) ?? new Date();
+  } else if (entityType === 'codingPractice') {
+    if (input.title === undefined && typeof input.problemTitle === 'string') {
+      input.title = input.problemTitle;
+    }
+    if (input.date === undefined && typeof input.solvedAt === 'string') {
+      input.date = input.solvedAt.slice(0, 10);
+    }
+  } else if (entityType === 'weeklyCodingBlock') {
+    if (input.dayOfWeek === undefined && typeof input.day === 'string') {
+      const dayMap: Record<string, number> = {
+        Mon: 1,
+        Tue: 2,
+        Wed: 3,
+        Thu: 4,
+        Fri: 5,
+        Sat: 6,
+        Sun: 7,
+      };
+      input.dayOfWeek = dayMap[input.day] ?? 1;
+    } else if (input.dayOfWeek !== undefined) {
+      input.dayOfWeek = Number(input.dayOfWeek) || 1;
+    }
+    if (input.isFixed === undefined && input.scheduleType !== undefined) {
+      input.isFixed = input.scheduleType === 'Fixed';
+    }
+    if ((input.startTime === undefined || input.endTime === undefined) && typeof input.timeLabel === 'string') {
+      const parts = input.timeLabel.split('-').map((s) => s.trim());
+      if (input.startTime === undefined) input.startTime = parts[0] || '09:00';
+      if (input.endTime === undefined) input.endTime = parts[1] || '10:00';
+    }
+    if (input.startTime === undefined) input.startTime = '09:00';
+    if (input.endTime === undefined) input.endTime = '10:00';
+  } else if (entityType === 'tradingStrategy') {
+    if (input.entryRules === undefined && input.rules !== undefined) {
+      input.entryRules = Array.isArray(input.rules) ? input.rules.join('\n') : String(input.rules);
+    }
+    if (input.isActive === undefined && input.active !== undefined) {
+      input.isActive = Boolean(input.active);
+    }
+    if (input.effectiveFrom !== undefined) {
+      input.effectiveFrom = toDateOrNull(input.effectiveFrom) ?? new Date();
+    }
+    if (input.effectiveTo !== undefined) {
+      input.effectiveTo = toDateOrNull(input.effectiveTo);
+    }
+  } else if (entityType === 'tradeJournalEntry') {
+    if (input.followedRules === undefined && input.rulesFollowed !== undefined) {
+      input.followedRules = Boolean(input.rulesFollowed);
+    }
+    if (input.tradedAt === undefined && typeof input.date === 'string') {
+      input.tradedAt = toDateOrNull(input.date) ?? new Date();
+    } else if (input.tradedAt !== undefined) {
+      input.tradedAt = toDateOrNull(input.tradedAt) ?? new Date();
+    }
   }
 
   const allowed = ENTITY_ALLOWED_FIELDS[entityType];
@@ -122,6 +179,16 @@ const settingsSchema = z.object({
   dashboardWidgets: z.array(z.unknown()).optional(),
   preferences: z.record(z.string(), z.unknown()).optional(),
 });
+
+const DAY_OF_WEEK_LABELS: Record<number, 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun'> = {
+  1: 'Mon',
+  2: 'Tue',
+  3: 'Wed',
+  4: 'Thu',
+  5: 'Fri',
+  6: 'Sat',
+  7: 'Sun',
+};
 
 // GET /api/workspace - Load all user-owned records from Supabase PostgreSQL
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
@@ -162,7 +229,12 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       learningTopics,
       codingPractices,
       codingProjects,
-      weeklyCodingBlocks,
+      weeklyCodingBlocks: weeklyCodingBlocks.map((b) => ({
+        ...b,
+        day: DAY_OF_WEEK_LABELS[b.dayOfWeek] ?? 'Mon',
+        scheduleType: b.isFixed ? 'Fixed' : 'Flexible',
+        timeLabel: `${b.startTime} - ${b.endTime}`,
+      })),
       codingNotes,
       tradingPairs,
       tradingStrategies,
