@@ -391,16 +391,31 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT || 3000);
 
-  const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000,http://localhost:5173,capacitor://localhost,http://localhost')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
+  const normalizeOrigin = (value?: string): string =>
+    (value || '')
+      .trim()
+      .replace(/^['"]|['"]$/g, '')
+      .replace(/\/+$/, '');
+
+  const allowedOrigins = new Set(
+    [
+      'http://localhost:3000',
+      'http://localhost:5173',
+      'capacitor://localhost',
+      'http://localhost',
+      ...(process.env.CORS_ORIGIN || '').split(','),
+      process.env.RENDER_EXTERNAL_URL,
+    ]
+      .map(normalizeOrigin)
+      .filter(Boolean)
+  );
 
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(
     cors({
       origin: (origin, cb) => {
-        if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+        if (!origin) return cb(null, true);
+        if (allowedOrigins.has(normalizeOrigin(origin))) return cb(null, true);
         return cb(new Error('Not allowed by CORS'));
       },
       credentials: true,
